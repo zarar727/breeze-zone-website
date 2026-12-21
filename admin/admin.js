@@ -224,7 +224,7 @@
         return '<button data-mod="' + n[0] + '"><span class="ico">' + n[2] + "</span>" + esc(n[1]) + "</button>";
       }).join("") + "</nav>" +
       '<div class="sidefoot"><div>' + esc(who) + '</div><div class="small" style="color:#9db8d8">' + esc(role) +
-      '</div><button class="btn sm" id="setPw" style="margin-top:.5rem">Password banao / badlo</button>' +
+      '</div><button class="btn sm" id="setPw" style="margin-top:.5rem">Set / Change Password</button>' +
       '<button class="btn sm" id="signOut" style="margin-top:.5rem">Sign out</button></div></aside>' +
       '<div class="main"><header class="topbar">' +
       '<button class="btn sm burger" id="burger" aria-label="Menu">☰</button>' +
@@ -624,11 +624,11 @@
       '<div class="legend"><span><i style="background:#1673e6"></i>Revenue</span><span><i style="background:#c9a227"></i>Expenses</span></div></div></div>' +
       '<div class="grid2"><div class="panel"><h3>Latest bookings</h3><div id="ovRecent"></div></div>' +
       '<div class="panel"><h3>Bookings by status</h3><canvas class="chart" id="chStatus"></canvas></div></div>' +
-      '<div class="panel" style="margin-top:1rem"><h3>Sawal? Jawab yahan hai</h3><div class="helpgrid">' +
-      '<details><summary>Nayi booking kahan dikhegi?</summary><p>Website se booking aate hi Pending bookings mein number barh jayega. Bookings menu mein poori detail milegi.</p></details>' +
-      '<details><summary>Technician ko kaam kaise dun?</summary><p>Bookings mein booking kholo, Assign mein technician chuno. Woh apne Technician page par kaam dekhega.</p></details>' +
-      '<details><summary>Invoice kaise bane gi?</summary><p>Invoices menu mein New dabao, customer aur kaam likho, amount daalo. Print/PDF bhi wahi se hoga.</p></details>' +
-      '<details><summary>Paisa kahan likhun?</summary><p>Payment mile to Payments mein, kharcha ho to Expenses mein. Revenue aur Net khud hisaab ho jayega.</p></details>' +
+      '<div class="panel" style="margin-top:1rem"><h3>Quick Help</h3><div class="helpgrid">' +
+      '<details><summary>Where do new bookings appear?</summary><p>New website bookings appear under Pending bookings. Open Bookings for full details.</p></details>' +
+      '<details><summary>How do I assign a technician?</summary><p>Open the booking in Bookings and choose a technician under Assign. They will see the job in the Technician app.</p></details>' +
+      '<details><summary>How do I create an invoice?</summary><p>In Invoices, tap New, add the customer, work and amount. Print or save as PDF from there.</p></details>' +
+      '<details><summary>Where do I record money?</summary><p>Record received payments in Payments and costs in Expenses. Revenue and Net update automatically.</p></details>' +
       "</div></div>";
 
     // Charts from the same real rows.
