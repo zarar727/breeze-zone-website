@@ -416,14 +416,14 @@
     location.reload();
   }
   async function setPassword() {
-    var pw = prompt("Naya password likho (kam se kam 8 harf):");
+    var pw = prompt("Enter a new password (at least 8 characters):");
     if (!pw) return;
-    if (pw.length < 8) { alert("Password kam se kam 8 harf ka ho."); return; }
-    var pw2 = prompt("Wohi password dobara likho:");
-    if (pw !== pw2) { alert("Dono password ek jaisay nahi hain. Dobara koshish karo."); return; }
+    if (pw.length < 8) { alert("Password must be at least 8 characters."); return; }
+    var pw2 = prompt("Enter the same password again:");
+    if (pw !== pw2) { alert("Passwords do not match. Please try again."); return; }
     var r = await supabase.auth.updateUser({ password: pw });
-    if (r.error) alert("Password nahi bana: " + r.error.message);
-    else alert("Password ban gaya. Ab isi password se login hoga.");
+    if (r.error) alert("Could not set password: " + r.error.message);
+    else alert("Password set. Use it to sign in from now on.");
   }
 
   window.BZ = {
