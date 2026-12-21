@@ -224,7 +224,8 @@
         return '<button data-mod="' + n[0] + '"><span class="ico">' + n[2] + "</span>" + esc(n[1]) + "</button>";
       }).join("") + "</nav>" +
       '<div class="sidefoot"><div>' + esc(who) + '</div><div class="small" style="color:#9db8d8">' + esc(role) +
-      '</div><button class="btn sm" id="signOut" style="margin-top:.5rem">Sign out</button></div></aside>' +
+      '</div><button class="btn sm" id="setPw" style="margin-top:.5rem">Password banao / badlo</button>' +
+      '<button class="btn sm" id="signOut" style="margin-top:.5rem">Sign out</button></div></aside>' +
       '<div class="main"><header class="topbar">' +
       '<button class="btn sm burger" id="burger" aria-label="Menu">☰</button>' +
       '<h1 id="pageTitle">Overview</h1><div class="spacer"></div>' +
@@ -234,6 +235,7 @@
       (!state.profile ? '<div class="notice warn" style="margin:1rem">Your login has no <code>profiles</code> row yet, so your role is unknown. ' +
         "Data access still depends entirely on Supabase RLS. Ask an admin to add your profile with role <strong>admin</strong>.</div>" : "");
     document.getElementById("signOut").onclick = BZ.signOut;
+    document.getElementById("setPw").onclick = BZ.setPassword;
     var sidebar = document.getElementById("sidebar"), scrim = document.getElementById("scrim");
     document.getElementById("burger").onclick = function () { sidebar.classList.add("open"); scrim.classList.remove("hidden"); };
     scrim.onclick = function () { sidebar.classList.remove("open"); scrim.classList.add("hidden"); };
