@@ -90,9 +90,9 @@
   function badge(status) {
     var s = String(status || "—").toLowerCase();
     var cls = "badge";
-    if (["completed", "paid", "confirmed", "approved", "active", "published", "sent", "done", "resolved"].indexOf(s) >= 0) cls += " ok";
-    else if (["pending", "draft", "in_progress", "en_route", "assigned", "accepted", "partially_paid"].indexOf(s) >= 0) cls += " warn";
-    else if (["cancelled", "no_show", "failed", "rejected", "refunded", "overdue", "inactive", "void"].indexOf(s) >= 0) cls += " bad";
+    if (["completed", "paid", "confirmed", "approved", "active", "published", "sent", "done", "resolved", "converted", "present", "work_completed", "customer_approval", "invoice_generated"].indexOf(s) >= 0) cls += " ok";
+    else if (["pending", "draft", "in_progress", "en_route", "assigned", "accepted", "partially_paid", "contacted", "quotation_sent", "late", "half_day", "arrived", "work_started", "rescheduled"].indexOf(s) >= 0) cls += " warn";
+    else if (["cancelled", "no_show", "failed", "rejected", "refunded", "overdue", "inactive", "void", "lost", "absent"].indexOf(s) >= 0) cls += " bad";
     else if (["new", "open"].indexOf(s) >= 0) cls += " goldb";
     return '<span class="' + cls + '">' + esc(titleCase(s)) + "</span>";
   }
@@ -245,6 +245,25 @@
       }).join(",");
     }));
     var blob = new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  }
+  /* Excel opens this HTML table as a spreadsheet (.xls). Labelled as
+     Excel export in the UI; CSV export remains available separately. */
+  function downloadExcel(filename, title, rows) {
+    if (!rows || !rows.length) { toast("No rows to export.", "warn"); return; }
+    var cols = Object.keys(rows[0]);
+    var html = "<html><head><meta charset=\"utf-8\"></head><body><h3>" + esc(title || filename) +
+      "</h3><table border=\"1\"><thead><tr>" +
+      cols.map(function (c) { return "<th>" + esc(titleCase(c)) + "</th>"; }).join("") +
+      "</tr></thead><tbody>" + rows.map(function (r) {
+        return "<tr>" + cols.map(function (c) {
+          var v = r[c] == null ? "" : (typeof r[c] === "object" ? JSON.stringify(r[c]) : String(r[c]));
+          return "<td>" + esc(v) + "</td>";
+        }).join("") + "</tr>";
+      }).join("") + "</tbody></table></body></html>";
+    var blob = new Blob(["\ufeff" + html], { type: "application/vnd.ms-excel;charset=utf-8" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = filename; a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
@@ -435,7 +454,7 @@
     resolveTable: resolveTable, query: query, countRows: countRows,
     insertRow: insertRow, updateRow: updateRow, deleteRow: deleteRow,
     logActivity: logActivity, uploadFile: uploadFile, signedUrl: signedUrl,
-    safeFileName: safeFileName, downloadCSV: downloadCSV, printHTML: printHTML,
+    safeFileName: safeFileName, downloadCSV: downloadCSV, downloadExcel: downloadExcel, printHTML: printHTML,
     drawBarChart: drawBarChart, drawLineChart: drawLineChart,
     isMissingTable: isMissingTable, isMissingColumn: isMissingColumn,
     boot: boot, signOut: signOut, setPassword: setPassword, getProfile: getProfile
