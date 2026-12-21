@@ -248,3 +248,18 @@ tr{background:transparent!important}thead th{background:rgba(255,255,255,.06)!im
   table{min-width:560px}
   .bellpanel{position:fixed;right:10px;left:10px;width:auto;top:64px}
 }
+/* full dark audit fix 2026-12-21: no white surfaces */
+.tabs button{background:rgba(255,255,255,.07)!important;color:#eef5ff!important;border-color:var(--line)!important}
+.tabs button.active{background:linear-gradient(135deg,#168bff,#0f5fc4)!important;color:#fff!important}
+.calday{background:rgba(255,255,255,.055)!important;color:#eef5ff!important}
+.calday.other{background:rgba(255,255,255,.02)!important;color:#7d9bbd!important}
+.calevent{background:rgba(22,139,255,.22)!important;color:#dff0ff!important}
+.modal,.jobcard,.photogrid figure{background:linear-gradient(160deg,#0d2a4a,#081c36)!important;color:#eef5ff!important;border-color:var(--line)!important}
+.badge{background:rgba(69,200,245,.16)!important;color:#aee6ff!important}
+.notice.info,.setupsteps{background:rgba(22,139,255,.14)!important;color:#dff0ff!important;border-color:var(--line)!important}
+.notice.warn{background:rgba(244,185,66,.14)!important;color:#ffe1a0!important}
+.notice.err{background:rgba(220,70,60,.16)!important;color:#ffc4bd!important}
+.notice.ok{background:rgba(30,180,120,.16)!important;color:#b8f0d4!important}
+.btn.danger{background:rgba(220,70,60,.12)!important;color:#ff9d94!important}
+th{background:rgba(255,255,255,.06)!important;color:#a9c8e8!important}
+code{background:rgba(255,255,255,.1)!important;color:#dff0ff!important}
