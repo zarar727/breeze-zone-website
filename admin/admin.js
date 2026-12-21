@@ -1,18 +1,22 @@
 /* Breeze Zone — Admin app. All data is live Supabase data (see platform.js).
-   17 modules: Overview, Bookings, Customers, Calendar, Services, Staff,
-   Assignments, Invoices, Payments, Expenses, Reports, Notifications,
-   Reviews & Portfolio, Website Content, Settings, Users & Roles, Activity Logs. */
+   Modules: Overview, Enquiries, Bookings, Jobs / Work Orders, Customers,
+   Calendar, Services, Staff (+attendance/leave/salary), Assignments,
+   Invoices, Payments, Expenses, Reports, Notifications, Reviews &
+   Portfolio, Website Content, Settings, Users & Roles, Activity Logs.
+   Enquiries/jobs/staff-records need migration
+   20261221214900_enquiries_jobs_staff_records.sql applied. */
 (function () {
   "use strict";
   var BZ = window.BZ, esc = BZ.esc;
   var root = document.getElementById("app");
-  var state = { user: null, profile: null, module: "overview", refs: {}, cal: null, report: null };
+  var state = { user: null, profile: null, module: "overview", refs: {}, cal: null, report: null, ov: { range: "month", from: "", to: "" } };
 
   var BOOKING_STATUSES = ["pending", "confirmed", "assigned", "en_route", "in_progress", "completed", "cancelled", "no_show"];
   var ASSIGNMENT_STATUSES = ["assigned", "accepted", "en_route", "in_progress", "completed", "cancelled"];
 
   var NAV = [
-    ["overview", "Overview", "▦"], ["bookings", "Bookings", "▤"], ["customers", "Customers", "◉"],
+    ["overview", "Overview", "▦"], ["enquiries", "Enquiries", "✉"], ["bookings", "Bookings", "▤"],
+    ["jobs", "Jobs / Work Orders", "⚒"], ["customers", "Customers", "◉"],
     ["calendar", "Calendar", "▦"], ["services", "Services", "⚙"], ["staff", "Staff", "♟"],
     ["assignments", "Assignments", "⇄"], ["invoices", "Invoices", "▧"], ["payments", "Payments", "◈"],
     ["expenses", "Expenses", "▥"], ["reports", "Reports", "↗"], ["notifications", "Notifications", "✉"],
@@ -28,7 +32,8 @@
       columns: [["full_name", "Name"], ["phone", "Phone"], ["whatsapp", "WhatsApp"], ["email", "Email"], ["area", "Area"], ["city", "City"], ["created_at", "Added", "date"]],
       fields: [F("full_name", "Full name", "text", { required: true }), F("phone", "Phone", "tel", { required: true }), F("whatsapp", "WhatsApp", "tel"),
         F("email", "Email", "email"), F("address", "Address", "textarea"), F("area", "Area"), F("city", "City"),
-        F("notes", "Notes", "textarea")]
+        F("property_type", "Property type", "select", { options: ["apartment", "villa", "office", "shop", "warehouse", "other"] }),
+        F("notes", "Notes", "textarea"), F("complaints", "Complaints", "textarea")]
     },
     services: {
       title: "Services", table: ["services"], search: ["name_en", "slug"],
@@ -48,7 +53,7 @@
       filters: [{ name: "status", label: "Status", options: ["active", "inactive", "on_leave"] }],
       fields: [F("full_name", "Full name", "text", { required: true }), F("phone", "Phone", "tel"), F("whatsapp", "WhatsApp", "tel"),
         F("email", "Email", "email"), F("job_title", "Job title"),
-        F("main_category_id", "Main category", "ref", { ref: "categories" }),
+        F("main_category_id", "Main category", "ref", { ref: "categories" }), F("skills", "Skills / specialisation"),
         F("status", "Status", "select", { options: ["active", "inactive", "on_leave"] }),
         F("hire_date", "Hire date", "date"), F("emergency_contact", "Emergency contact"),
         F("profile_id", "Linked login profile", "ref", { ref: "profiles", hint: "Links this staff record to a Supabase Auth user so the technician app shows their jobs." }),
@@ -73,9 +78,9 @@
         F("booking_id", "Booking", "ref", { ref: "bookings" }),
         F("status", "Status", "select", { options: ["draft", "issued", "void", "cancelled"], hint: "Paid/partial/overdue are set automatically from payments." }),
         F("issue_date", "Issue date", "date"), F("due_date", "Due date", "date"),
-        F("discount_aed", "Discount AED", "money"), F("tax_rate_percent", "Tax rate % (VAT)", "number"),
+        F("discount_aed", "Discount AED", "money"), F("tax_rate_percent", "Tax rate % (VAT — from Settings)", "number", { hint: "Prefilled from vat_rate_percent setting; 5 only if VAT-registered." }),
         F("notes", "Notes", "textarea")],
-      extraActions: [["items", "Items"], ["printInvoice", "Print / PDF"]]
+      extraActions: [["items", "Items"], ["printInvoice", "Print / PDF"], ["whatsappInvoice", "WhatsApp"], ["invoiceReceipt", "Receipt"]]
     },
     payments: {
       title: "Payments", table: ["payments"], search: ["reference", "method", "status", "notes"],
@@ -90,19 +95,88 @@
         F("paid_at", "Paid at", "datetime"), F("reference", "Reference"),
         F("receipt", "Receipt photo/file", "file", { bucket: "receipts", target: "receipt_path" }),
         F("notes", "Notes", "textarea")],
-      extraActions: [["refund", "Refund"]]
+      extraActions: [["receipt", "Receipt"], ["refund", "Refund"]]
     },
     expenses: {
       title: "Expenses", table: ["expenses"], search: ["description", "category", "vendor"],
       columns: [["spent_on", "Date", "date"], ["description", "Description"], ["category", "Category"], ["vendor", "Vendor"],
         ["method", "Paid by"], ["amount_aed", "Amount", "money"]],
-      filters: [{ name: "category", label: "Category", options: ["materials", "tools", "fuel_transport", "salary", "rent", "utilities", "marketing", "government_fees", "other"] }],
+      filters: [{ name: "category", label: "Category", options: ["materials", "tools", "fuel_transport", "transportation", "equipment", "maintenance", "staff_expenses", "salary", "rent", "utilities", "marketing", "government_fees", "other"] }],
       fields: [F("description", "Description", "text", { required: true }),
-        F("category", "Category", "select", { options: ["materials", "tools", "fuel_transport", "salary", "rent", "utilities", "marketing", "government_fees", "other"] }),
+        F("category", "Category", "select", { options: ["materials", "tools", "fuel_transport", "transportation", "equipment", "maintenance", "staff_expenses", "salary", "rent", "utilities", "marketing", "government_fees", "other"] }),
         F("amount_aed", "Amount AED", "money", { required: true }), F("spent_on", "Date", "date"),
         F("vendor", "Vendor"), F("method", "Payment method", "select", { options: ["cash", "bank_transfer", "card", "cheque", "other"] }),
         F("booking_id", "Related booking", "ref", { ref: "bookings" }), F("staff_id", "Related staff", "ref", { ref: "staff" }),
         F("receipt", "Receipt photo/file", "file", { bucket: "receipts", target: "receipt_path", hint: "Uploaded to the private receipts bucket." })]
+    },
+    enquiries: {
+      title: "Enquiries", table: ["enquiries"],
+      search: ["reference", "full_name", "phone", "email", "requested_service", "area", "city", "source", "status"],
+      columns: [["reference", "Ref"], ["full_name", "Customer"], ["phone", "Phone"], ["requested_service", "Service"],
+        ["source", "Source"], ["status", "Status", "badge"], ["follow_up_date", "Follow up", "date"], ["created_at", "Received", "date"]],
+      filters: [{ name: "status", label: "Status", options: ["new", "contacted", "quotation_sent", "converted", "lost"] },
+        { name: "source", label: "Source", options: ["website", "whatsapp", "phone", "email", "manual", "other"] }],
+      fields: [F("full_name", "Full name", "text", { required: true }), F("phone", "Phone", "tel", { required: true }),
+        F("whatsapp", "WhatsApp", "tel"), F("email", "Email", "email"),
+        F("service_id", "Service", "ref", { ref: "services" }), F("category_id", "Category", "ref", { ref: "categories" }),
+        F("requested_service", "Requested service (if not listed)"),
+        F("source", "Source", "select", { options: ["website", "whatsapp", "phone", "email", "manual", "other"] }),
+        F("status", "Status", "select", { options: ["new", "contacted", "quotation_sent", "converted", "lost"] }),
+        F("property_type", "Property type", "select", { options: ["apartment", "villa", "office", "shop", "warehouse", "other"] }),
+        F("city", "City", "select", { options: ["Al Ain", "Abu Dhabi"] }), F("area", "Area"),
+        F("address", "Address", "textarea"), F("message", "Enquiry / problem", "textarea"),
+        F("follow_up_date", "Follow-up date", "date"), F("quoted_amount_aed", "Quoted amount AED", "money"),
+        F("customer_id", "Existing customer", "ref", { ref: "customers" }),
+        F("internal_notes", "Internal notes", "textarea")],
+      extraActions: [["convertEnquiry", "Convert to booking"]]
+    },
+    jobs: {
+      title: "Jobs / Work Orders", table: ["assignments"], search: ["workflow_status", "status", "notes", "materials_used"],
+      columns: [["booking_id", "Booking", "ref:bookings"], ["staff_id", "Technician", "ref:staff"],
+        ["workflow_status", "Workflow", "badge"], ["status", "Assignment", "badge"],
+        ["materials_cost_aed", "Materials", "money"], ["labour_charge_aed", "Labour", "money"]],
+      filters: [{ name: "workflow_status", label: "Workflow", options: ["created", "assigned", "accepted", "arrived", "work_started", "work_completed", "customer_approval", "invoice_generated", "cancelled"] }],
+      fields: [F("booking_id", "Booking", "ref", { ref: "bookings", required: true }),
+        F("staff_id", "Technician (staff)", "ref", { ref: "staff", required: true }),
+        F("workflow_status", "Workflow status", "select", { options: ["created", "assigned", "accepted", "arrived", "work_started", "work_completed", "customer_approval", "invoice_generated", "cancelled"] }),
+        F("status", "Assignment status", "select", { options: ASSIGNMENT_STATUSES }),
+        F("materials_used", "Materials used", "textarea"), F("materials_cost_aed", "Materials cost AED", "money"),
+        F("labour_charge_aed", "Labour charge AED", "money"),
+        F("customer_feedback", "Customer feedback", "textarea"),
+        F("notes", "Technician / internal notes", "textarea")],
+      noDelete: true
+    },
+    attendance: {
+      title: "Staff Attendance", table: ["staff_attendance"], search: ["status", "notes"],
+      columns: [["work_date", "Date", "date"], ["staff_id", "Staff", "ref:staff"], ["status", "Status", "badge"],
+        ["check_in", "Check in"], ["check_out", "Check out"], ["notes", "Notes"]],
+      filters: [{ name: "status", label: "Status", options: ["present", "absent", "late", "half_day", "leave", "off"] }],
+      fields: [F("staff_id", "Staff", "ref", { ref: "staff", required: true }), F("work_date", "Date", "date", { required: true }),
+        F("status", "Status", "select", { options: ["present", "absent", "late", "half_day", "leave", "off"] }),
+        F("check_in", "Check in", "time"), F("check_out", "Check out", "time"), F("notes", "Notes", "textarea")]
+    },
+    leave: {
+      title: "Staff Leave", table: ["staff_leave"], search: ["leave_type", "status", "reason"],
+      columns: [["staff_id", "Staff", "ref:staff"], ["starts_on", "From", "date"], ["ends_on", "To", "date"],
+        ["leave_type", "Type"], ["status", "Status", "badge"], ["reason", "Reason"]],
+      filters: [{ name: "status", label: "Status", options: ["pending", "approved", "rejected", "cancelled"] }],
+      fields: [F("staff_id", "Staff", "ref", { ref: "staff", required: true }),
+        F("starts_on", "From", "date", { required: true }), F("ends_on", "To", "date", { required: true }),
+        F("leave_type", "Type", "select", { options: ["annual", "sick", "unpaid", "emergency", "other"] }),
+        F("status", "Status", "select", { options: ["pending", "approved", "rejected", "cancelled"] }),
+        F("reason", "Reason", "textarea")]
+    },
+    salaries: {
+      title: "Staff Salaries", table: ["staff_salaries"], search: ["reference", "method", "notes"],
+      columns: [["period_month", "Month", "date"], ["staff_id", "Staff", "ref:staff"],
+        ["basic_aed", "Basic", "money"], ["allowances_aed", "Allowances", "money"],
+        ["deductions_aed", "Deductions", "money"], ["net_aed", "Net", "money"], ["paid_on", "Paid on", "date"]],
+      fields: [F("staff_id", "Staff", "ref", { ref: "staff", required: true }),
+        F("period_month", "Month (use the 1st)", "date", { required: true }),
+        F("basic_aed", "Basic AED", "money", { required: true }), F("allowances_aed", "Allowances AED", "money"),
+        F("deductions_aed", "Deductions AED", "money"), F("paid_on", "Paid on", "date"),
+        F("method", "Method", "select", { options: ["cash", "bank_transfer", "card", "cheque", "other"] }),
+        F("reference", "Reference"), F("notes", "Notes", "textarea")]
     },
     notifications: {
       title: "Notifications", table: ["notifications"], search: ["title", "body", "recipient_address", "channel", "status", "template_key"],
@@ -229,12 +303,16 @@
       '<div class="main"><header class="topbar">' +
       '<button class="btn sm burger" id="burger" aria-label="Menu">☰</button>' +
       '<h1 id="pageTitle">Overview</h1><div class="spacer"></div>' +
-      '<span class="badge ok hide-sm">● Connected to Supabase</span>' +
+      '<span class="badge ok hide-sm">● Connected</span>' +
+      '<div class="bellwrap"><button class="btn sm" id="bellBtn" aria-label="Notifications">🔔' +
+      '<span class="bellcount hidden" id="bellCount">0</span></button>' +
+      '<div class="bellpanel hidden" id="bellPanel"></div></div>' +
       '<a class="btn sm hide-sm" href="../technician/" target="_blank" rel="noopener">Technician app</a>' +
       '</header><main class="content" id="content"></main></div></div>' +
       (!state.profile ? '<div class="notice warn" style="margin:1rem">Your login has no <code>profiles</code> row yet, so your role is unknown. ' +
         "Data access still depends entirely on Supabase RLS. Ask an admin to add your profile with role <strong>admin</strong>.</div>" : "");
     document.getElementById("signOut").onclick = BZ.signOut;
+    initBell();
     document.getElementById("setPw").onclick = BZ.setPassword;
     var sidebar = document.getElementById("sidebar"), scrim = document.getElementById("scrim");
     document.getElementById("burger").onclick = function () { sidebar.classList.add("open"); scrim.classList.remove("hidden"); };
@@ -261,6 +339,8 @@
     try {
       if (mod === "overview") return renderOverview();
       if (mod === "bookings") return renderBookings();
+      if (mod === "jobs") return renderJobs();
+      if (mod === "staff") return renderTabbed(["staff", "attendance", "leave", "salaries"]);
       if (mod === "calendar") return renderCalendar();
       if (mod === "reports") return renderReports();
       if (mod === "notifications") return renderTabbed(["notifications", "templates", "integrations"]);
@@ -396,6 +476,10 @@
       else if (b.dataset.act === "printInvoice") printInvoice(row);
       else if (b.dataset.act === "refund") refundPayment(row, function () { renderGeneric(key, mount); });
       else if (b.dataset.act === "images") openPortfolioImages(row);
+      else if (b.dataset.act === "convertEnquiry") convertEnquiry(row, function () { renderGeneric(key, mount); });
+      else if (b.dataset.act === "whatsappInvoice") whatsappInvoice(row);
+      else if (b.dataset.act === "invoiceReceipt") printInvoice(row, true);
+      else if (b.dataset.act === "receipt") printPaymentReceipt(row);
     };
   }
 
@@ -440,6 +524,13 @@
       '<button type="submit" class="btn primary" id="gSave">' + (row ? "Save changes" : "Create") + "</button></div></form>",
       { wide: true });
     ov.querySelectorAll("[data-x]").forEach(function (b) { b.onclick = BZ.closeModal; });
+    if (key === "invoices" && !row) {
+      BZ.query(["site_settings"], function (q) { return q.eq("key", "vat_rate_percent").limit(1); })
+        .then(function (r) {
+          var inp = ov.querySelector('input[name="tax_rate_percent"]');
+          if (inp && !r.error && r.data && r.data[0]) inp.value = Number(r.data[0].value) || 0;
+        });
+    }
     ov.querySelector("#gForm").onsubmit = async function (e) {
       e.preventDefault();
       var btn = ov.querySelector("#gSave"); btn.disabled = true; btn.textContent = "Saving…";
@@ -495,7 +586,7 @@
 
   /* ---------- tabbed modules ---------- */
   function renderTabbed(keys) {
-    var labels = { notifications: "Notifications", templates: "Templates", integrations: "Integration Status", reviews: "Reviews", portfolio: "Portfolio", categories: "Service Categories", settings: "Site Settings (content values)" };
+    var labels = { notifications: "Notifications", templates: "Templates", integrations: "Integration Status", reviews: "Reviews", portfolio: "Portfolio", categories: "Service Categories", settings: "Site Settings (content values)", staff: "Staff", attendance: "Attendance", leave: "Leave", salaries: "Salaries" };
     var el = contentEl();
     el.innerHTML = '<div class="tabs">' + keys.map(function (k, i) {
       return '<button data-tab="' + k + '"' + (i === 0 ? ' class="active"' : "") + ">" + labels[k] + "</button>";
@@ -573,57 +664,329 @@
     renderGeneric("users", document.getElementById("usersTable"));
   }
 
+
+  /* ---------- notification centre (topbar bell, read/unread) ---------- */
+  async function fetchMyNotifications() {
+    return BZ.query(["notifications"], function (q) {
+      return q.eq("channel", "in_app").eq("recipient_profile_id", state.user.id)
+        .order("created_at", { ascending: false }).limit(30);
+    });
+  }
+  async function refreshBell() {
+    var countEl = document.getElementById("bellCount");
+    if (!countEl) return;
+    var r = await fetchMyNotifications();
+    var rows = r.error ? [] : (r.data || []);
+    var unread = rows.filter(function (n) { return !n.read_at; }).length;
+    countEl.textContent = unread > 99 ? "99+" : String(unread);
+    countEl.classList.toggle("hidden", unread === 0);
+    state.myNotifications = rows; state.myNotificationsError = r.error;
+  }
+  function initBell() {
+    var btn = document.getElementById("bellBtn"), panel = document.getElementById("bellPanel");
+    if (!btn || !panel) return;
+    btn.onclick = async function (e) {
+      e.stopPropagation();
+      var opening = panel.classList.contains("hidden");
+      panel.classList.toggle("hidden", !opening);
+      if (!opening) return;
+      panel.innerHTML = BZ.loading();
+      await refreshBell();
+      var rows = state.myNotifications || [];
+      panel.innerHTML =
+        '<div class="bellhead"><strong>Notifications</strong>' +
+        '<button class="btn sm" id="bellMarkAll">Mark all read</button></div>' +
+        (state.myNotificationsError ? BZ.errorBox(BZ.errText(state.myNotificationsError))
+          : (!rows.length ? '<p class="small muted" style="padding:.6rem">No notifications yet. New bookings and job updates for you will appear here.</p>'
+            : rows.map(function (n) {
+                return '<button class="bellitem' + (n.read_at ? "" : " unread") + '" data-notif="' + esc(n.id) + '">' +
+                  "<strong>" + esc(n.title) + "</strong><span>" + esc(n.body) + "</span>" +
+                  '<span class="small muted">' + esc(BZ.fmtDateTime(n.created_at)) + (n.read_at ? "" : " · unread") + "</span></button>";
+              }).join("")));
+      var markAll = document.getElementById("bellMarkAll");
+      if (markAll) markAll.onclick = async function () {
+        var r = await BZ.supabase.rpc("mark_notifications_read", { p_ids: null });
+        if (r.error) { BZ.toast(BZ.errText(r.error) + " (apply the latest migration if this persists)", "err"); return; }
+        await refreshBell(); panel.classList.add("hidden");
+      };
+      panel.querySelectorAll("[data-notif]").forEach(function (item) {
+        item.onclick = async function () {
+          await BZ.supabase.rpc("mark_notifications_read", { p_ids: [item.dataset.notif] });
+          panel.classList.add("hidden"); refreshBell(); go("notifications");
+        };
+      });
+    };
+    document.addEventListener("click", function (e) {
+      if (!panel.classList.contains("hidden") && !e.target.closest(".bellwrap")) panel.classList.add("hidden");
+    });
+    refreshBell();
+  }
+
+  /* ---------- enquiries: convert to customer + booking (RPC) ---------- */
+  async function convertEnquiry(row, refresh) {
+    if (row.status === "converted" || row.converted_booking_id) {
+      BZ.toast("This enquiry is already converted — see Bookings.", "warn"); return;
+    }
+    var ok = await BZ.confirmDialog("Convert enquiry to booking?",
+      "A customer record (reused if the phone already exists) and a pending booking will be created from " +
+      (row.reference || "this enquiry") + ". Nothing is auto-confirmed.", "Convert");
+    if (!ok) return;
+    var r = await BZ.supabase.rpc("convert_enquiry", { p_enquiry_id: row.id });
+    if (r.error) {
+      BZ.toast(BZ.errText(r.error) + " — if the enquiries table is missing, apply migration 20261221214900 first.", "err");
+      return;
+    }
+    var out = Array.isArray(r.data) ? r.data[0] : r.data;
+    BZ.toast("Converted" + (out && out.booking_reference ? " → booking " + out.booking_reference : "") + " (pending).", "ok");
+    Object.keys(state.refs).forEach(function (k) { delete state.refs[k]; });
+    refreshBell();
+    if (refresh) refresh();
+  }
+
+  /* ---------- invoice WhatsApp share + receipts ---------- */
+  function waNumber(phone) {
+    var d = String(phone || "").replace(/[^0-9]/g, "");
+    if (d.indexOf("00") === 0) d = d.slice(2);
+    return d;
+  }
+  async function whatsappInvoice(invoice) {
+    await loadAllRefs();
+    var cust = state.refs.customers && state.refs.customers.map[invoice.customer_id];
+    var num = waNumber(cust && (cust.whatsapp || cust.phone));
+    if (!num) { BZ.toast("Customer has no WhatsApp/phone number saved.", "warn"); return; }
+    var lines = [
+      "Hello " + (cust ? cust.full_name : "") + ", this is " + BZ.config.businessName + ".",
+      "Invoice " + (invoice.invoice_number || String(invoice.id).slice(0, 8)) +
+        " — Total " + BZ.money(invoice.total_aed) +
+        ", paid " + BZ.money(invoice.amount_paid_aed) +
+        ", balance due " + BZ.money(invoice.balance_due_aed) + ".",
+      invoice.due_date ? "Due date: " + BZ.fmtDate(invoice.due_date) + "." : "",
+      "Please let us know if you would like the PDF invoice here."
+    ].filter(Boolean).join("\n");
+    window.open("https://wa.me/" + num + "?text=" + encodeURIComponent(lines), "_blank", "noopener");
+  }
+  async function printPaymentReceipt(payment) {
+    await loadAllRefs();
+    var inv = state.refs.invoices && state.refs.invoices.map[payment.invoice_id];
+    var cust = inv && state.refs.customers && state.refs.customers.map[inv.customer_id];
+    BZ.printHTML(
+      '<div class="goldline"><h1>' + esc(BZ.config.businessName) + " — Payment Receipt</h1>" +
+      "<div>Receipt for invoice <strong>" + esc(inv ? (inv.invoice_number || String(inv.id).slice(0, 8)) : "—") +
+      "</strong><br>Date: " + esc(BZ.fmtDateTime(payment.paid_at || payment.created_at)) + "</div></div>" +
+      "<p><strong>Received from:</strong> " + esc(cust ? cust.full_name : "—") +
+      (cust && cust.phone ? "<br>" + esc(cust.phone) : "") + "</p>" +
+      "<table><tbody>" +
+      "<tr><td>Amount " + (payment.status === "refunded" ? "refunded" : "received") + "</td><td><strong>" + esc(BZ.money(payment.amount_aed)) + "</strong></td></tr>" +
+      "<tr><td>Method</td><td>" + esc(BZ.titleCase(payment.method || "")) + "</td></tr>" +
+      "<tr><td>Status</td><td>" + esc(BZ.titleCase(payment.status || "")) + "</td></tr>" +
+      (payment.reference ? "<tr><td>Reference</td><td>" + esc(payment.reference) + "</td></tr>" : "") +
+      (inv ? "<tr><td>Invoice total</td><td>" + esc(BZ.money(inv.total_aed)) + "</td></tr>" +
+             "<tr><td>Balance due</td><td><strong>" + esc(BZ.money(inv.balance_due_aed)) + "</strong></td></tr>" : "") +
+      "</tbody></table>" +
+      '<p style="margin-top:24px;color:#555">Thank you for choosing ' + esc(BZ.config.businessName) + ".</p>");
+  }
+
+  /* ---------- jobs / work orders (assignments + booking context) ---------- */
+  var JOB_WORKFLOW = ["created", "assigned", "accepted", "arrived", "work_started",
+    "work_completed", "customer_approval", "invoice_generated", "cancelled"];
+  async function renderJobs() {
+    var el = contentEl();
+    await loadAllRefs();
+    var r = await BZ.query(["assignments"], function (q) {
+      return q.order("assigned_at", { ascending: false }).limit(500);
+    });
+    if (r.error) {
+      el.innerHTML = BZ.errorBox(BZ.errText(r.error) +
+        " — job workflow fields need migration 20261221214900 applied.");
+      return;
+    }
+    var rows = r.data || [];
+    el.innerHTML =
+      '<div class="toolbar"><input type="search" class="grow" id="jSearch" placeholder="Search booking, customer, technician, materials…">' +
+      '<select id="jWorkflow"><option value="">All workflow stages</option>' +
+      JOB_WORKFLOW.map(function (w) { return '<option value="' + w + '">' + BZ.titleCase(w) + "</option>"; }).join("") + "</select>" +
+      '<button class="btn" id="jCsv">Export CSV</button>' +
+      '<p class="small muted" style="margin:0">A job is created by assigning a technician to a confirmed booking (Bookings → Open → Assign).</p></div>' +
+      '<div id="jTable"></div><p class="small muted" id="jCount"></p>';
+    function bookingOf(job) { return state.refs.bookings && state.refs.bookings.map[job.booking_id]; }
+    function filtered() {
+      var q = document.getElementById("jSearch").value.toLowerCase();
+      var wf = document.getElementById("jWorkflow").value;
+      return rows.filter(function (job) {
+        if (wf && (job.workflow_status || "assigned") !== wf) return false;
+        if (!q) return true;
+        var b = bookingOf(job);
+        var hay = JSON.stringify(job).toLowerCase() + " " +
+          (b ? (bookingRef(b) + " " + bookingCustomer(b) + " " + bookingService(b)).toLowerCase() : "");
+        return hay.indexOf(q) >= 0;
+      });
+    }
+    function draw() {
+      var list = filtered();
+      document.getElementById("jCount").textContent = list.length + " of " + rows.length + " jobs (latest 500, live).";
+      document.getElementById("jTable").innerHTML = !list.length
+        ? BZ.emptyState("No jobs yet", "Assign a technician to a booking and the work order appears here.")
+        : '<div class="tablewrap"><table><thead><tr><th>Booking</th><th>Customer / Service</th><th>Technician</th>' +
+          "<th>Scheduled</th><th>Workflow</th><th>Materials</th><th>Labour</th><th>Actions</th></tr></thead><tbody>" +
+          list.map(function (job) {
+            var b = bookingOf(job);
+            var tech = state.refs.staff && state.refs.staff.map[job.staff_id];
+            return "<tr><td><strong>" + esc(b ? bookingRef(b) : String(job.booking_id || "").slice(0, 8)) + "</strong></td>" +
+              "<td>" + esc(b ? bookingCustomer(b) : "—") + '<div class="small muted">' + esc(b ? bookingService(b) : "") + "</div></td>" +
+              "<td>" + esc(tech ? refLabel("staff", tech) : "—") + "</td>" +
+              "<td>" + esc(b ? BZ.fmtDate(bookingDate(b)) : "—") + '<div class="small muted">' + esc(b ? bookingTime(b) : "") + "</div></td>" +
+              "<td>" + BZ.badge(job.workflow_status || "assigned") + '<div class="small muted">' + esc(BZ.titleCase(job.status || "")) + "</div></td>" +
+              "<td>" + esc(job.materials_cost_aed == null ? "—" : BZ.money(job.materials_cost_aed)) +
+              (job.materials_used ? '<div class="small muted">' + esc(String(job.materials_used).slice(0, 60)) + "</div>" : "") + "</td>" +
+              "<td>" + esc(job.labour_charge_aed == null ? "—" : BZ.money(job.labour_charge_aed)) + "</td>" +
+              '<td><div class="rowactions"><button class="btn sm primary" data-job-edit="' + esc(job.id) + '">Update job</button>' +
+              (b ? '<button class="btn sm" data-job-booking="' + esc(b.id) + '">Booking</button>' : "") +
+              "</div></td></tr>";
+          }).join("") + "</tbody></table></div>";
+    }
+    draw();
+    document.getElementById("jSearch").oninput = draw;
+    document.getElementById("jWorkflow").onchange = draw;
+    document.getElementById("jCsv").onclick = function () { BZ.downloadCSV("jobs-" + BZ.todayISO() + ".csv", filtered()); };
+    document.getElementById("jTable").onclick = function (e) {
+      var edit = e.target.closest("[data-job-edit]"), open = e.target.closest("[data-job-booking]");
+      if (edit) {
+        var job = rows.filter(function (x) { return String(x.id) === edit.dataset.jobEdit; })[0];
+        if (job) openForm("jobs", job, renderJobs);
+      } else if (open) {
+        var b = state.refs.bookings && state.refs.bookings.map[open.dataset.jobBooking];
+        if (b) openBookingDetail(b, renderJobs);
+      }
+    };
+  }
+
   /* ---------- overview (real queries + charts only) ---------- */
   async function renderOverview() {
     var el = contentEl();
     await loadAllRefs();
     var today = BZ.todayISO();
-    var monthStart = today.slice(0, 8) + "01";
+    function addDays(iso, n) {
+      var d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n);
+      return d.toISOString().slice(0, 10);
+    }
+    function rangeFor(kind) {
+      if (kind === "today") return [today, today];
+      if (kind === "week") {
+        var dow = (new Date(today + "T12:00:00").getDay() + 6) % 7;
+        return [addDays(today, -dow), addDays(today, 6 - dow)];
+      }
+      if (kind === "year") return [today.slice(0, 4) + "-01-01", today.slice(0, 4) + "-12-31"];
+      if (kind === "custom") return [state.ov.from || today, state.ov.to || today];
+      return [today.slice(0, 8) + "01", today]; // month to date
+    }
+    var range = rangeFor(state.ov.range), from = range[0], to = range[1];
     var results = await Promise.all([
-      BZ.countRows(["bookings"], function (q) { return q.eq("status", "pending"); }),
       BZ.query(["bookings"], function (q) { return q.order("created_at", { ascending: false }).limit(1000); }),
       BZ.query(["payments"], function (q) { return q.limit(2000); }),
       BZ.query(["expenses"], function (q) { return q.limit(2000); }),
       BZ.countRows(["customers"]),
-      BZ.countRows(["invoices"], function (q) { return q.in("status", ["issued", "partially_paid", "overdue"]); }),
-      BZ.countRows(["staff"], function (q) { return q.eq("status", "active"); })
+      BZ.query(["invoices"], function (q) { return q.limit(1000); }),
+      BZ.countRows(["staff"], function (q) { return q.eq("status", "active"); }),
+      BZ.query(["enquiries"], function (q) { return q.order("created_at", { ascending: false }).limit(200); }),
+      BZ.query(["assignments"], function (q) { return q.limit(1000); })
     ]);
-    var pending = results[0], bookings = results[1], payments = results[2], expenses = results[3],
-      customers = results[4], unpaidInv = results[5], activeStaff = results[6];
-    var errors = results.filter(function (r) { return r.error; }).map(function (r) { return BZ.errText(r.error); });
-
-    var bRows = bookings.data || [], pRows = payments.data || [], eRows = expenses.data || [];
-    var todayJobs = bRows.filter(function (b) { return bookingDate(b) === today && b.status !== "cancelled"; });
+    var bookings = results[0], payments = results[1], expenses = results[2],
+      customers = results[3], invoices = results[4], activeStaff = results[5],
+      enquiries = results[6], assignments = results[7];
+    var errors = results.slice(0, 6).filter(function (r) { return r.error; })
+      .map(function (r) { return BZ.errText(r.error); });
+    var bRows = bookings.data || [], pRows = payments.data || [], eRows = expenses.data || [],
+      iRows = invoices.data || [], enqRows = enquiries.data || [], aRows = assignments.data || [];
+    function inRange(v) { var d = String(v || "").slice(0, 10); return d >= from && d <= to; }
     function sum(rows, pred) { return rows.filter(pred).reduce(function (a, r) { return a + Number(r.amount_aed || 0); }, 0); }
-    var revenueMonth = sum(pRows, function (p) {
-      return p.status === "completed" && String(p.paid_at || p.created_at || "").slice(0, 10) >= monthStart;
-    }) - sum(pRows, function (p) {
-      return p.status === "refunded" && String(p.paid_at || p.created_at || "").slice(0, 10) >= monthStart;
+    function revenue(rows) {
+      return sum(rows, function (p) { return p.status === "completed"; }) -
+             sum(rows, function (p) { return p.status === "refunded"; });
+    }
+    var pRange = pRows.filter(function (p) { return inRange(p.paid_at || p.created_at); });
+    var eRange = eRows.filter(function (e) { return inRange(e.spent_on || e.created_at); });
+    var bRange = bRows.filter(function (b) { return inRange(b.created_at); });
+    var revRange = revenue(pRange), revTotal = revenue(pRows);
+    var expRange = sum(eRange, function () { return true; });
+    var monthStart = today.slice(0, 8) + "01";
+    var revMonth = revenue(pRows.filter(function (p) {
+      return String(p.paid_at || p.created_at || "").slice(0, 10) >= monthStart;
+    }));
+    var byStatus = function (st) { return bRows.filter(function (b) { return b.status === st; }).length; };
+    var todayBookings = bRows.filter(function (b) { return bookingDate(b) === today && b.status !== "cancelled"; });
+    var activeJobs = aRows.filter(function (a) {
+      return ["assigned", "accepted", "en_route", "in_progress"].indexOf(a.status) >= 0;
+    }).length;
+    var unpaid = iRows.filter(function (i) {
+      return ["issued", "partially_paid", "overdue"].indexOf(i.status) >= 0;
     });
-    var expensesMonth = sum(eRows, function (e) { return String(e.spent_on || e.created_at || "").slice(0, 10) >= monthStart; });
+    var outstanding = unpaid.reduce(function (a, i) { return a + Number(i.balance_due_aed || 0); }, 0);
+    var upcoming = bRows.filter(function (b) {
+      var d = bookingDate(b);
+      return d && d >= today && ["pending", "confirmed", "assigned"].indexOf(b.status) >= 0;
+    }).sort(function (a, b) { return bookingDate(a) < bookingDate(b) ? -1 : 1; }).slice(0, 6);
+    var recentPayments = pRows.slice().sort(function (a, b) {
+      return String(b.paid_at || b.created_at) < String(a.paid_at || a.created_at) ? -1 : 1;
+    }).slice(0, 6);
 
     function stat(label, value, sub, gold) {
       return '<div class="stat' + (gold ? " goldtop" : "") + '"><div class="label">' + esc(label) +
         '</div><div class="value">' + esc(value) + '</div><div class="sub">' + esc(sub) + "</div></div>";
     }
+    var rangeLabel = state.ov.range === "custom" || state.ov.range === "week" || state.ov.range === "year"
+      ? BZ.fmtDate(from) + " – " + BZ.fmtDate(to)
+      : state.ov.range === "today" ? BZ.fmtDate(today) : "Month to date";
     el.innerHTML =
+      '<div class="toolbar"><strong>Period:</strong>' +
+      [["today", "Today"], ["week", "This week"], ["month", "This month"], ["year", "This year"], ["custom", "Custom"]]
+        .map(function (o) {
+          return '<button class="btn sm' + (state.ov.range === o[0] ? " primary" : "") +
+            '" data-ov-range="' + o[0] + '">' + o[1] + "</button>";
+        }).join("") +
+      (state.ov.range === "custom"
+        ? '<input type="date" id="ovFrom" value="' + esc(from) + '"><input type="date" id="ovTo" value="' + esc(to) + '">' +
+          '<button class="btn sm primary" id="ovApply">Apply</button>' : "") +
+      '<span class="small muted">' + esc(rangeLabel) + "</span></div>" +
+      '<div class="toolbar quickactions">' +
+      [["enquiries", "+ Enquiry"], ["bookings", "+ Booking"], ["customers", "+ Customer"],
+       ["jobs", "Jobs"], ["invoices", "+ Invoice"], ["expenses", "+ Expense"]]
+        .map(function (o) { return '<button class="btn sm" data-ov-go="' + o[0] + '">' + o[1] + "</button>"; }).join("") +
+      "</div>" +
       (errors.length ? '<div class="notice warn"><strong>Some live queries failed</strong> (shown as — below):<br>' +
         errors.map(esc).join("<br>") + "</div>" : "") +
+      (enquiries.error ? '<div class="notice warn">Enquiries are not available yet — apply migration ' +
+        "<code>20261221214900_enquiries_jobs_staff_records.sql</code> in Supabase, then refresh. (" +
+        esc(BZ.errText(enquiries.error)) + ")</div>" : "") +
       '<div class="cards">' +
-      stat("Pending bookings", pending.error ? "—" : pending.count, "Need confirmation", true) +
-      stat("Jobs today", bookings.error ? "—" : todayJobs.length, BZ.fmtDate(today)) +
-      stat("Revenue this month", payments.error ? "—" : BZ.money(revenueMonth), "Completed payments minus refunds") +
-      stat("Expenses this month", expenses.error ? "—" : BZ.money(expensesMonth), "Net: " + BZ.money(revenueMonth - expensesMonth)) +
-      stat("Customers", customers.error ? "—" : customers.count, "Total in database") +
-      stat("Unpaid invoices", unpaidInv.error ? "—" : unpaidInv.count, "Issued / partial / overdue") +
+      stat("Total customers", customers.error ? "—" : customers.count, "All time", true) +
+      stat("Total enquiries", enquiries.error ? "—" : enqRows.length,
+        enquiries.error ? "Migration pending" :
+          enqRows.filter(function (e) { return e.status === "new"; }).length + " new · latest 200 loaded") +
+      stat("Today's bookings", bookings.error ? "—" : todayBookings.length, BZ.fmtDate(today)) +
+      stat("Pending bookings", bookings.error ? "—" : byStatus("pending"), "Need confirmation", true) +
+      stat("Confirmed bookings", bookings.error ? "—" : byStatus("confirmed"), "All time (latest 1,000)") +
+      stat("Active jobs", assignments.error ? "—" : activeJobs, "Assigned / on the way / in progress") +
+      stat("Completed jobs", bookings.error ? "—" : byStatus("completed"), "All time (latest 1,000)") +
+      stat("Cancelled bookings", bookings.error ? "—" : byStatus("cancelled"), "All time (latest 1,000)") +
+      stat("Revenue (period)", payments.error ? "—" : BZ.money(revRange), rangeLabel) +
+      stat("Monthly revenue", payments.error ? "—" : BZ.money(revMonth), "This calendar month") +
+      stat("Total revenue", payments.error ? "—" : BZ.money(revTotal), "Payments minus refunds") +
+      stat("Expenses (period)", expenses.error ? "—" : BZ.money(expRange), eRange.length + " records") +
+      stat("Net profit (period)", (payments.error || expenses.error) ? "—" : BZ.money(revRange - expRange),
+        "Collected revenue − expenses") +
+      stat("Unpaid invoices", invoices.error ? "—" : unpaid.length,
+        invoices.error ? "" : "Outstanding " + BZ.money(outstanding), true) +
       stat("Active staff", activeStaff.error ? "—" : activeStaff.count, "Technicians & team") +
-      stat("Total bookings", bookings.error ? "—" : bRows.length, "Latest 1,000 loaded") +
+      stat("Bookings (period)", bookings.error ? "—" : bRange.length, rangeLabel) +
       "</div>" +
       '<div class="grid2"><div class="panel"><h3>Bookings — last 14 days</h3><canvas class="chart" id="chBookings"></canvas></div>' +
       '<div class="panel"><h3>Revenue vs expenses — last 6 months</h3><canvas class="chart" id="chMoney"></canvas>' +
-      '<div class="legend"><span><i style="background:#1673e6"></i>Revenue</span><span><i style="background:#c9a227"></i>Expenses</span></div></div></div>' +
-      '<div class="grid2"><div class="panel"><h3>Latest bookings</h3><div id="ovRecent"></div></div>' +
+      '<div class="legend"><span><i style="background:#45c8f5"></i>Revenue</span><span><i style="background:#f4b942"></i>Expenses</span></div></div></div>' +
+      '<div class="grid2"><div class="panel"><h3>Recent bookings</h3><div id="ovRecent"></div></div>' +
       '<div class="panel"><h3>Bookings by status</h3><canvas class="chart" id="chStatus"></canvas></div></div>' +
+      '<div class="grid2"><div class="panel"><h3>Recent enquiries</h3><div id="ovEnquiries"></div></div>' +
+      '<div class="panel"><h3>Upcoming appointments</h3><div id="ovUpcoming"></div></div></div>' +
+      '<div class="panel"><h3>Recent payments</h3><div id="ovPayments"></div></div>' +
       '<div class="panel" style="margin-top:1rem"><h3>Quick Help</h3><div class="helpgrid">' +
       '<details><summary>Where do new bookings appear?</summary><p>New website bookings appear under Pending bookings. Open Bookings for full details.</p></details>' +
       '<details><summary>How do I assign a technician?</summary><p>Open the booking in Bookings and choose a technician under Assign. They will see the job in the Technician app.</p></details>' +
@@ -631,34 +994,45 @@
       '<details><summary>Where do I record money?</summary><p>Record received payments in Payments and costs in Expenses. Revenue and Net update automatically.</p></details>' +
       "</div></div>";
 
-    // Charts from the same real rows.
+    el.querySelectorAll("[data-ov-range]").forEach(function (b) {
+      b.onclick = function () { state.ov.range = b.dataset.ovRange; renderOverview(); };
+    });
+    el.querySelectorAll("[data-ov-go]").forEach(function (b) {
+      b.onclick = function () { go(b.dataset.ovGo); };
+    });
+    var apply = document.getElementById("ovApply");
+    if (apply) apply.onclick = function () {
+      state.ov.from = document.getElementById("ovFrom").value;
+      state.ov.to = document.getElementById("ovTo").value;
+      renderOverview();
+    };
+
     var labels = [], values = [];
     for (var i = 13; i >= 0; i--) {
-      var d = new Date(); d.setDate(d.getDate() - i);
-      var iso = d.toLocaleDateString("en-CA", { timeZone: BZ.config.timezone });
+      var iso = addDays(today, -i);
       labels.push(iso.slice(8) + "/" + iso.slice(5, 7));
       values.push(bRows.filter(function (b) { return String(b.created_at || "").slice(0, 10) === iso; }).length);
     }
-    BZ.drawBarChart(document.getElementById("chBookings"), labels, values, "#1673e6");
-
+    BZ.drawBarChart(document.getElementById("chBookings"), labels, values, "#45c8f5");
     var mLabels = [], rev = [], exp = [];
     for (var m = 5; m >= 0; m--) {
       var md = new Date(); md.setMonth(md.getMonth() - m);
       var key = md.toISOString().slice(0, 7);
       mLabels.push(md.toLocaleDateString(BZ.config.locale, { month: "short" }));
-      rev.push(sum(pRows, function (p) { return p.status === "completed" && String(p.paid_at || p.created_at || "").slice(0, 7) === key; }) - sum(pRows, function (p) { return p.status === "refunded" && String(p.paid_at || p.created_at || "").slice(0, 7) === key; }));
-      exp.push(sum(eRows, function (e) { return String(e.spent_on || e.created_at || "").slice(0, 7) === key; }));
+      rev.push(revenue(pRows.filter(function (p) {
+        return String(p.paid_at || p.created_at || "").slice(0, 7) === key;
+      })));
+      exp.push(sum(eRows.filter(function (e) {
+        return String(e.spent_on || e.created_at || "").slice(0, 7) === key;
+      }), function () { return true; }));
     }
     BZ.drawLineChart(document.getElementById("chMoney"), mLabels, [
-      { label: "Revenue", color: "#1673e6", values: rev },
-      { label: "Expenses", color: "#c9a227", values: exp }
+      { label: "Revenue", color: "#45c8f5", values: rev },
+      { label: "Expenses", color: "#f4b942", values: exp }
     ]);
-
-    var statusCounts = BOOKING_STATUSES.map(function (s) {
-      return bRows.filter(function (b) { return b.status === s; }).length;
-    });
     BZ.drawBarChart(document.getElementById("chStatus"),
-      BOOKING_STATUSES.map(function (s) { return BZ.titleCase(s).slice(0, 9); }), statusCounts, "#0a1f3d");
+      BOOKING_STATUSES.map(function (s) { return BZ.titleCase(s).slice(0, 9); }),
+      BOOKING_STATUSES.map(byStatus), "#168bff");
 
     document.getElementById("ovRecent").innerHTML = bookings.error ? BZ.errorBox(BZ.errText(bookings.error))
       : (!bRows.length ? BZ.emptyState("No bookings yet", "Website booking requests will appear here.")
@@ -670,6 +1044,40 @@
           '<p style="margin-top:.8rem"><button class="btn sm primary" id="ovAllBookings">Open Bookings</button></p>');
     var ob = document.getElementById("ovAllBookings");
     if (ob) ob.onclick = function () { go("bookings"); };
+
+    document.getElementById("ovEnquiries").innerHTML = enquiries.error
+      ? BZ.emptyState("Enquiries not set up yet", "Apply the latest migration in Supabase to enable this.")
+      : (!enqRows.length ? BZ.emptyState("No enquiries yet", "Add WhatsApp, phone and manual enquiries from the Enquiries module.")
+        : '<div class="tablewrap"><table><thead><tr><th>Ref</th><th>Customer</th><th>Source</th><th>Status</th><th>Follow up</th></tr></thead><tbody>' +
+          enqRows.slice(0, 6).map(function (e) {
+            return "<tr><td>" + esc(e.reference || String(e.id).slice(0, 8)) + "</td><td>" + esc(e.full_name) +
+              "</td><td>" + esc(BZ.titleCase(e.source || "")) + "</td><td>" + BZ.badge(e.status) +
+              "</td><td>" + esc(BZ.fmtDate(e.follow_up_date)) + "</td></tr>";
+          }).join("") + '</tbody></table></div><p style="margin-top:.8rem">' +
+          '<button class="btn sm primary" id="ovAllEnquiries">Open Enquiries</button></p>');
+    var oe = document.getElementById("ovAllEnquiries");
+    if (oe) oe.onclick = function () { go("enquiries"); };
+
+    document.getElementById("ovUpcoming").innerHTML = !upcoming.length
+      ? BZ.emptyState("No upcoming appointments", "Confirmed and pending bookings with a future date will appear here.")
+      : '<div class="tablewrap"><table><thead><tr><th>Date</th><th>Customer</th><th>Service</th><th>Status</th></tr></thead><tbody>' +
+        upcoming.map(function (b) {
+          return "<tr><td>" + esc(BZ.fmtDate(bookingDate(b))) + '<div class="small muted">' + esc(bookingTime(b)) +
+            "</div></td><td>" + esc(bookingCustomer(b)) + "</td><td>" + esc(bookingService(b)) +
+            "</td><td>" + BZ.badge(b.status) + "</td></tr>";
+        }).join("") + "</tbody></table></div>";
+
+    document.getElementById("ovPayments").innerHTML = payments.error ? BZ.errorBox(BZ.errText(payments.error))
+      : (!recentPayments.length ? BZ.emptyState("No payments yet", "Recorded payments will appear here.")
+        : '<div class="tablewrap"><table><thead><tr><th>Date</th><th>Invoice</th><th>Method</th><th>Status</th><th>Amount</th></tr></thead><tbody>' +
+          recentPayments.map(function (p) {
+            var inv = state.refs.invoices && state.refs.invoices.map[p.invoice_id];
+            return "<tr><td>" + esc(BZ.fmtDate(p.paid_at || p.created_at)) + "</td><td>" +
+              esc(inv ? (inv.invoice_number || String(inv.id).slice(0, 8)) : "—") + "</td><td>" +
+              esc(BZ.titleCase(p.method || "")) + "</td><td>" + BZ.badge(p.status) + "</td><td>" +
+              esc(BZ.money(p.amount_aed)) + "</td></tr>";
+          }).join("") + "</tbody></table></div>");
+    refreshBell();
   }
 
   /* ---------- bookings (full workflow) ---------- */
@@ -1042,7 +1450,7 @@
     draw();
   }
 
-  async function printInvoice(invoice) {
+  async function printInvoice(invoice, asReceipt) {
     await loadAllRefs();
     var fresh = await BZ.query(["invoices"], function (q) { return q.eq("id", invoice.id).limit(1); });
     if (!fresh.error && fresh.data && fresh.data[0]) invoice = fresh.data[0];
@@ -1050,7 +1458,7 @@
     var items = itemsR.data || [];
     var cust = state.refs.customers && state.refs.customers.map[invoice.customer_id];
     BZ.printHTML(
-      '<div class="goldline"><h1>' + esc(BZ.config.businessName) + " — Invoice</h1>" +
+      '<div class="goldline"><h1>' + esc(BZ.config.businessName) + (asReceipt ? " — Receipt" : " — Invoice") + "</h1>" +
       "<div>Invoice #: <strong>" + esc(invoice.invoice_number || String(invoice.id).slice(0, 8)) + "</strong> · Status: " + esc(BZ.titleCase(invoice.status || "")) +
       "<br>Issued: " + esc(BZ.fmtDate(invoice.issue_date)) + " · Due: " + esc(BZ.fmtDate(invoice.due_date)) + "</div></div>" +
       "<p><strong>Billed to:</strong> " + esc(cust ? cust.full_name : "—") +
@@ -1160,17 +1568,46 @@
         BZ.query(["payments"], function (q) { return q.limit(2000); }),
         BZ.query(["expenses"], function (q) { return q.limit(2000); }),
         BZ.query(["invoices"], function (q) { return q.limit(2000); }),
-        BZ.query(["customers"], function (q) { return q.limit(2000); })
+        BZ.query(["customers"], function (q) { return q.limit(2000); }),
+        BZ.query(["enquiries"], function (q) { return q.limit(2000); }),
+        BZ.query(["assignments"], function (q) { return q.limit(2000); })
       ]);
+      await loadAllRefs();
       function inRange(v) { var d = String(v || "").slice(0, 10); return d >= from && d <= to; }
       datasets = {
         bookings: (res[0].data || []).filter(function (b) { return inRange(b.created_at); }),
         payments: (res[1].data || []).filter(function (p) { return inRange(p.paid_at || p.created_at); }),
         expenses: (res[2].data || []).filter(function (e) { return inRange(e.spent_on || e.created_at); }),
         invoices: (res[3].data || []).filter(function (i) { return inRange(i.issue_date || i.created_at); }),
-        customers: (res[4].data || []).filter(function (c) { return inRange(c.created_at); })
+        customers: (res[4].data || []).filter(function (c) { return inRange(c.created_at); }),
+        enquiries: (res[5].data || []).filter(function (e) { return inRange(e.created_at); }),
+        assignments: (res[6].data || []).filter(function (a) { return inRange(a.assigned_at || a.created_at); })
       };
-      var errors = res.filter(function (r) { return r.error; }).map(function (r) { return BZ.errText(r.error); });
+      var errors = res.slice(0, 5).filter(function (r) { return r.error; }).map(function (r) { return BZ.errText(r.error); });
+      var enqError = res[5].error;
+      var enqConverted = datasets.enquiries.filter(function (e) { return e.status === "converted"; }).length;
+      var conversion = datasets.enquiries.length
+        ? Math.round(enqConverted / datasets.enquiries.length * 100) : 0;
+      var outstandingRows = (res[3].data || []).filter(function (i) {
+        return ["issued", "partially_paid", "overdue"].indexOf(i.status) >= 0;
+      });
+      var outstandingTotal = outstandingRows.reduce(function (a, i) {
+        return a + Number(i.balance_due_aed || 0);
+      }, 0);
+      var byService = {};
+      datasets.invoices.forEach(function (inv) {
+        var b = state.refs.bookings && state.refs.bookings.map[inv.booking_id];
+        var name = b ? bookingService(b) : "No booking linked";
+        byService[name] = (byService[name] || 0) + Number(inv.total_aed || 0);
+      });
+      var byStaff = {};
+      datasets.assignments.forEach(function (a) {
+        var st = state.refs.staff && state.refs.staff.map[a.staff_id];
+        var name = st ? refLabel("staff", st) : "Unknown";
+        byStaff[name] = byStaff[name] || { assigned: 0, completed: 0 };
+        byStaff[name].assigned++;
+        if (a.status === "completed" || a.workflow_status === "work_completed") byStaff[name].completed++;
+      });
       var revenue = datasets.payments.filter(function (p) { return p.status === "completed"; })
         .reduce(function (a, p) { return a + Number(p.amount_aed || 0); }, 0)
         - datasets.payments.filter(function (p) { return p.status === "refunded"; })
@@ -1194,6 +1631,12 @@
         '<div class="stat"><div class="label">Invoices issued</div><div class="value">' + datasets.invoices.length + '</div><div class="sub">Total ' +
         esc(BZ.money(datasets.invoices.reduce(function (a, i) { return a + Number(i.total_aed || 0); }, 0))) + "</div></div>" +
         '<div class="stat"><div class="label">New customers</div><div class="value">' + datasets.customers.length + '</div><div class="sub">In this period</div></div>' +
+        '<div class="stat"><div class="label">Enquiries</div><div class="value">' +
+        (enqError ? "—" : datasets.enquiries.length) + '</div><div class="sub">' +
+        (enqError ? "Migration pending" : enqConverted + " converted · " + conversion + "% conversion") + "</div></div>" +
+        '<div class="stat goldtop"><div class="label">Outstanding invoices</div><div class="value">' +
+        esc(BZ.money(outstandingTotal)) + '</div><div class="sub">' + outstandingRows.length +
+        " unpaid (all time) · invoiced ≠ collected</div></div>" +
         "</div>" +
         '<div class="grid2"><div class="panel"><h3>Bookings by status</h3>' +
         (Object.keys(byStatus).length ? '<div class="tablewrap"><table><tbody>' + Object.keys(byStatus).map(function (s) {
@@ -1203,13 +1646,32 @@
         (Object.keys(byCategory).length ? '<div class="tablewrap"><table><tbody>' + Object.keys(byCategory).map(function (c) {
           return "<tr><td>" + esc(BZ.titleCase(c)) + "</td><td>" + esc(BZ.money(byCategory[c])) + "</td></tr>"; }).join("") + "</tbody></table></div>"
           : BZ.emptyState("No expenses in period")) + "</div></div>" +
-        "<h3>Export CSV</h3><div class=\"toolbar\">" +
+        '<div class="grid2"><div class="panel"><h3>Service-wise invoiced amount</h3>' +
+        (Object.keys(byService).length ? '<div class="tablewrap"><table><tbody>' + Object.keys(byService).map(function (k) {
+          return "<tr><td>" + esc(k) + "</td><td>" + esc(BZ.money(byService[k])) + "</td></tr>"; }).join("") + "</tbody></table></div>"
+          : BZ.emptyState("No invoices in period")) + "</div>" +
+        '<div class="panel"><h3>Staff performance</h3>' +
+        (Object.keys(byStaff).length ? '<div class="tablewrap"><table><thead><tr><th>Technician</th><th>Assigned</th><th>Completed</th></tr></thead><tbody>' +
+          Object.keys(byStaff).map(function (k) {
+            return "<tr><td>" + esc(k) + "</td><td>" + byStaff[k].assigned + "</td><td>" + byStaff[k].completed + "</td></tr>";
+          }).join("") + "</tbody></table></div>"
+          : BZ.emptyState("No assignments in period")) + "</div></div>" +
+        "<h3>Export</h3><div class=\"toolbar\">" +
         Object.keys(datasets).map(function (k) {
-          return '<button class="btn" data-csv="' + k + '">' + BZ.titleCase(k) + " (" + datasets[k].length + ")</button>";
-        }).join("") + "</div>";
+          return '<button class="btn" data-csv="' + k + '">CSV · ' + BZ.titleCase(k) + " (" + datasets[k].length + ")</button>" +
+            '<button class="btn" data-xls="' + k + '">Excel · ' + BZ.titleCase(k) + "</button>";
+        }).join("") + "</div>" +
+        '<p class="small muted">Excel files download as .xls spreadsheets. Revenue above is collected payments; ' +
+        "invoiced and outstanding amounts are shown separately.</p>";
       body.querySelectorAll("[data-csv]").forEach(function (b) {
         b.onclick = function () {
           BZ.downloadCSV(b.dataset.csv + "-" + from + "-to-" + to + ".csv", datasets[b.dataset.csv]);
+        };
+      });
+      body.querySelectorAll("[data-xls]").forEach(function (b) {
+        b.onclick = function () {
+          BZ.downloadExcel(b.dataset.xls + "-" + from + "-to-" + to + ".xls",
+            BZ.titleCase(b.dataset.xls) + " " + from + " to " + to, datasets[b.dataset.xls]);
         };
       });
       state.report.summary = { from: from, to: to, revenue: revenue, expenses: expenseTotal, byStatus: byStatus, byCategory: byCategory, counts: {
