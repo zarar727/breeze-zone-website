@@ -415,6 +415,16 @@
     if (supabase) await supabase.auth.signOut();
     location.reload();
   }
+  async function setPassword() {
+    var pw = prompt("Naya password likho (kam se kam 8 harf):");
+    if (!pw) return;
+    if (pw.length < 8) { alert("Password kam se kam 8 harf ka ho."); return; }
+    var pw2 = prompt("Wohi password dobara likho:");
+    if (pw !== pw2) { alert("Dono password ek jaisay nahi hain. Dobara koshish karo."); return; }
+    var r = await supabase.auth.updateUser({ password: pw });
+    if (r.error) alert("Password nahi bana: " + r.error.message);
+    else alert("Password ban gaya. Ab isi password se login hoga.");
+  }
 
   window.BZ = {
     config: config, connected: connected && !!supabase, supabase: supabase,
@@ -428,6 +438,6 @@
     safeFileName: safeFileName, downloadCSV: downloadCSV, printHTML: printHTML,
     drawBarChart: drawBarChart, drawLineChart: drawLineChart,
     isMissingTable: isMissingTable, isMissingColumn: isMissingColumn,
-    boot: boot, signOut: signOut, getProfile: getProfile
+    boot: boot, signOut: signOut, setPassword: setPassword, getProfile: getProfile
   };
 })();
