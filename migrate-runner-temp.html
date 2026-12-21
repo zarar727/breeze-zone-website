@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset=utf-8><title>Migration runner</title></head><body>
+<h1>Migration runner</h1>
+<label>Token <input id=t type=password size=60></label>
+<button id=b>Run migrations 01-06</button>
+<pre id=o>ready</pre>
+<script>
+const files=['20261221195501_core_tables.sql','20261221195502_functions_and_triggers.sql','20261221195503_rls_policies.sql','20261221195504_rpc.sql','20261221195505_storage.sql','20261221195506_seed.sql'];
+const out=document.getElementById('o');
+function log(s){out.textContent+=s+'\n';}
+async function runSql(token,sql){
+ const r=await fetch('https://api.supabase.com/v1/projects/vxkntttdxddemgvjqnvy/database/query',{method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({query:sql})});
+ const body=await r.text();
+ return {status:r.status,ok:r.ok,body:body};
+}
+document.getElementById('b').onclick=async()=>{
+ const token=document.getElementById('t').value.trim();
+ document.getElementById('b').disabled=true;
+ out.textContent='starting\n';
+ try{
+  for(const f of files){
+   log('FETCH '+f);
+   const raw=await fetch('https://raw.githubusercontent.com/zarar727/breeze-zone-website/main/supabase/migrations/'+f);
+   const sql=await raw.text();
+   log(f+' fetch status '+raw.status+' bytes '+sql.length);
+   if(!raw.ok){log('STOP fetch failed');return;}
+   const res=await runSql(token,sql);
+   log(f+' API status '+res.status+' body '+res.body.slice(0,3000));
+   if(!res.ok){log('STOP first error at '+f);return;}
+  }
+  log('ALL MIGRATIONS OK');
+  const q="select table_name from information_schema.tables where table_schema='public' order by table_name;";
+  const v=await runSql(token,q);
+  log('TABLES API status '+v.status+' body '+v.body.slice(0,8000));
+  log('DONE');
+ }catch(e){log('ERROR '+e.name+' '+e.message);}
+};
+</script></body></html>
