@@ -607,8 +607,6 @@
         '</div><div class="value">' + esc(value) + '</div><div class="sub">' + esc(sub) + "</div></div>";
     }
     el.innerHTML =
-      '<div class="heroquote"><div class="q">Everything your home needs, we\'re just one call away.</div>' +
-      '<div class="s">Assalam-o-Alaikum Zarar — aaj ka kaam, bookings aur paisa, sab ek nazar mein.</div></div>' +
       (errors.length ? '<div class="notice warn"><strong>Some live queries failed</strong> (shown as — below):<br>' +
         errors.map(esc).join("<br>") + "</div>" : "") +
       '<div class="cards">' +
