@@ -214,3 +214,14 @@ input[type=text],input[type=email],input[type=password],input[type=tel],input[ty
 select option{color:#16283f}
 .authcard{background:linear-gradient(160deg,#0d2a4a,#07172c);border:1px solid var(--line);color:#eef5ff}
 .brandmark .name{color:#fff}
+.sidebar{background:linear-gradient(180deg,#081c36,#0d2a4a)!important;color:#dbeafe}
+.nav button{padding:.52rem .7rem!important;font-size:.94rem;border-radius:10px;color:#dbeafe}
+.nav button.active{background:linear-gradient(135deg,#168bff,#0f5fc4);box-shadow:0 6px 16px rgba(22,139,255,.35)}
+.heroquote{background:linear-gradient(135deg,rgba(22,139,255,.30),rgba(244,185,66,.16));border:1px solid rgba(120,190,255,.38);border-radius:18px;padding:1.1rem 1.2rem;margin-bottom:1.1rem;box-shadow:var(--shadow)}
+.heroquote .q{font-size:1.25rem;font-weight:800;color:#fff;line-height:1.3}
+.heroquote .s{color:#c7dcf5;font-size:.9rem;margin-top:.3rem}
+.helpgrid{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
+.helpgrid details{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;padding:.7rem .85rem}
+.helpgrid summary{cursor:pointer;font-weight:700;color:#fff}
+.helpgrid p{color:#c7dcf5;font-size:.9rem;margin:.45rem 0 0}
+@media(max-width:640px){.helpgrid{grid-template-columns:1fr}.cards{grid-template-columns:1fr 1fr!important}}
