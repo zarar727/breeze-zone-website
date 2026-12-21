@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://zarar727.github.io/breeze-zone-website/sitemap.xml
