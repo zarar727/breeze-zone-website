@@ -225,3 +225,4 @@ select option{color:#16283f}
 .helpgrid summary{cursor:pointer;font-weight:700;color:#fff}
 .helpgrid p{color:#c7dcf5;font-size:.9rem;margin:.45rem 0 0}
 @media(max-width:640px){.helpgrid{grid-template-columns:1fr}.cards{grid-template-columns:1fr 1fr!important}}
+tr{background:transparent!important}thead th{background:rgba(255,255,255,.06)!important}
