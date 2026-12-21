@@ -607,6 +607,8 @@
         '</div><div class="value">' + esc(value) + '</div><div class="sub">' + esc(sub) + "</div></div>";
     }
     el.innerHTML =
+      '<div class="heroquote"><div class="q">Everything your home needs, we\'re just one call away.</div>' +
+      '<div class="s">Assalam-o-Alaikum Zarar — aaj ka kaam, bookings aur paisa, sab ek nazar mein.</div></div>' +
       (errors.length ? '<div class="notice warn"><strong>Some live queries failed</strong> (shown as — below):<br>' +
         errors.map(esc).join("<br>") + "</div>" : "") +
       '<div class="cards">' +
@@ -623,7 +625,13 @@
       '<div class="panel"><h3>Revenue vs expenses — last 6 months</h3><canvas class="chart" id="chMoney"></canvas>' +
       '<div class="legend"><span><i style="background:#1673e6"></i>Revenue</span><span><i style="background:#c9a227"></i>Expenses</span></div></div></div>' +
       '<div class="grid2"><div class="panel"><h3>Latest bookings</h3><div id="ovRecent"></div></div>' +
-      '<div class="panel"><h3>Bookings by status</h3><canvas class="chart" id="chStatus"></canvas></div></div>';
+      '<div class="panel"><h3>Bookings by status</h3><canvas class="chart" id="chStatus"></canvas></div></div>' +
+      '<div class="panel" style="margin-top:1rem"><h3>Sawal? Jawab yahan hai</h3><div class="helpgrid">' +
+      '<details><summary>Nayi booking kahan dikhegi?</summary><p>Website se booking aate hi Pending bookings mein number barh jayega. Bookings menu mein poori detail milegi.</p></details>' +
+      '<details><summary>Technician ko kaam kaise dun?</summary><p>Bookings mein booking kholo, Assign mein technician chuno. Woh apne Technician page par kaam dekhega.</p></details>' +
+      '<details><summary>Invoice kaise bane gi?</summary><p>Invoices menu mein New dabao, customer aur kaam likho, amount daalo. Print/PDF bhi wahi se hoga.</p></details>' +
+      '<details><summary>Paisa kahan likhun?</summary><p>Payment mile to Payments mein, kharcha ho to Expenses mein. Revenue aur Net khud hisaab ho jayega.</p></details>' +
+      "</div></div>";
 
     // Charts from the same real rows.
     var labels = [], values = [];
