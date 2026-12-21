@@ -249,3 +249,13 @@ form [aria-invalid="true"]{border-color:#FF7A7A!important}
 .form-success{display:none;background:rgba(31,168,85,.12);border:1px solid rgba(43,208,107,.55);border-radius:12px;padding:15px;margin:16px 0 0;line-height:1.6;font-size:.92rem}
 .form-success b{color:#7DE8A8}
 @media(max-width:900px){.why-grid{grid-template-columns:1fr}form .frow{grid-template-columns:1fr}}
+
+/* booking form additions: property/address/photo/consent (assets/booking.js) */
+form input[type="file"]{padding:10px 14px;font-size:.88rem}
+form input[type="file"]::file-selector-button{font-family:inherit;font-weight:800;font-size:.82rem;border:1px solid rgba(69,200,245,.5);background:rgba(69,200,245,.12);color:var(--ice);border-radius:999px;padding:7px 14px;margin-inline-end:12px;cursor:pointer}
+form label.consent{display:flex;gap:10px;align-items:flex-start;font-weight:600;line-height:1.55;cursor:pointer;margin-bottom:16px}
+form label.consent input[type="checkbox"]{width:20px;height:20px;flex:0 0 auto;margin:2px 0 0;accent-color:var(--green);cursor:pointer}
+form button[type="submit"]:disabled{opacity:.65;cursor:default;animation:none}
+form button[type="submit"]:disabled::after{display:none}
+.form-success.form-warning{background:rgba(244,185,66,.1);border-color:rgba(244,185,66,.6)}
+.form-success.form-warning b{color:#FFD36B}
